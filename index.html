@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Yashmitha Money Manager</title>
+  <style>
+    *{box-sizing:border-box;font-family:sans-serif}
+    body{margin:0;background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);color:#fff;min-height:100vh;padding:15px}
+    .card{background:rgba(255,255,255,.12);backdrop-filter:blur(10px);border-radius:20px;padding:20px;margin:15px auto;max-width:900px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+    h1,h2{text-align:center;margin:5px}
+    input,select,button{width:100%;padding:13px;margin:7px 0;border:none;border-radius:12px;font-size:16px}
+    button{background:#00c853;color:#fff;font-weight:bold;cursor:pointer}
+    button.red{background:#e53935}button.blue{background:#1e88e5}button.orange{background:#fb8c00}button.purple{background:#8e24aa}button.gray{background:#546e7a}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+    .box{background:rgba(0,0,0,.25);padding:18px;border-radius:16px;text-align:center}
+    .box b{font-size:22px;display:block;margin-top:8px}
+    .item{background:rgba(255,255,255,.15);padding:14px;border-radius:14px;margin:10px 0;display:flex;justify-content:space-between;gap:10px;align-items:center;border-left:5px solid transparent;transition:0.3s}
+    .done-item{background:rgba(0,200,83,.18);border-left:5px solid #00e676;opacity:0.9}
+    .done-badge{background:#00c853;color:#fff;font-size:12px;font-weight:bold;padding:3px 9px;border-radius:8px;display:inline-block;margin-left:6px}
+    .strike{text-decoration:line-through;opacity:0.75}
+    .item-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .item button{width:auto;padding:8px 12px;margin:0}
+    .hidden{display:none}
+    .badge{font-size:12px;background:rgba(255,255,255,.2);padding:3px 8px;border-radius:8px;display:inline-block;margin-bottom:4px}
+    footer{text-align:center;padding:20px;opacity:.9}
+    a{color:#80d8ff;text-decoration:none}
+  </style>
+</head>
+<body>
+  <div id="login" class="card">
+    <h1>💰 Money Manager</h1>
+    <p style="text-align:center">ඔයාගේ නමයි, රහස් කෝඩ් එකයි ගහන්න.<br>අලුත් කෙනෙක් නම් අලුතින්ම හැදෙනවා.</p>
+    <input id="name" placeholder="ඔයාගේ නම">
+    <input id="pin" type="password" inputmode="numeric" placeholder="රහස් කෝඩ් එක (උදා: 1234)">
+    <button onclick="login()">ඇතුළු වෙන්න</button>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card">
+      <h2 id="welcome"></h2>
+      <div class="grid">
+        <div class="box">ආදායම්<b id="incomeTotal">Rs. 0</b></div>
+        <div class="box">වියදම්<b id="expenseTotal">Rs. 0</b></div>
+        <div class="box">ඉතිරි මුදල<b id="balance">Rs. 0</b></div>
+        <div class="box">මුළු ලැබෙන්න තියෙන<b id="getTotal">Rs. 0</b></div>
+        <div class="box">මුළු ගෙවන්න තියෙන<b id="payTotal">Rs. 0</b></div>
+      </div>
+      <div class="item-actions" style="margin-top:12px">
+        <button class="blue" onclick="exportData()">Backup (JSON)</button>
+        <button class="gray" onclick="el('importInput').click()">Restore</button>
+        <input id="importInput" type="file" accept="application/json" class="hidden" onchange="importData(event)">
+        <button class="red" onclick="logout()">ඉවත් වෙන්න</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🕰️ කලින් තිබුණු ණය / සල්ලි (ඇප් එකට කලින්)</h2>
+      <select id="pType">
+        <option value="pay">කලින් ගත්ත ණය (මම ගෙවන්න තියෙන)</option>
+        <option value="get">කලින් දුන්න සල්ලි (මට ලැබෙන්න තියෙන)</option>
+      </select>
+      <input id="pName" placeholder="කෙනාගේ නම / ආයතනය">
+      <input id="pPhone" placeholder="පෝන් නම්බර් එක (අවශ්‍ය නම්)">
+      <input id="pAmount" type="number" min="0.01" step="any" placeholder="මුදල Rs.">
+      <input id="pNote" placeholder="විස්තරේ (උදා: ගිය මාසේ ගත්ත ණය)">
+      <button class="purple" onclick="addPrevDebt()">කලින් ණය Add කරන්න</button>
+      <div id="prevDebtList"></div>
+    </div>
+
+    <div class="card">
+      <h2>➕ ආදායම් / වියදම් දාන්න</h2>
+      <select id="tType">
+        <option value="income">ආදායම</option>
+        <option value="expense">වියදම</option>
+      </select>
+      <input id="tTitle" placeholder="විස්තරේ (උදා: කඩේ විකුණුම්)">
+      <input id="tAmount" type="number" min="0.01" step="any" placeholder="මුදල Rs.">
+      <input id="tDate" type="date">
+      <button onclick="addTrans()">Add කරන්න</button>
+      <div id="transList"></div>
+    </div>
+
+    <div class="card">
+      <h2>🤝 අලුත් ණය විස්තර දාන්න</h2>
+      <select id="dType">
+        <option value="get">මට ලැබෙන්න තියෙන මුදල</option>
+        <option value="pay">මම ගෙවන්න තියෙන ණය</option>
+      </select>
+      <input id="dName" placeholder="කෙනාගේ නම">
+      <input id="dPhone" placeholder="පෝන් නම්බර් එක">
+      <input id="dAmount" type="number" min="0.01" step="any" placeholder="මුදල Rs.">
+      <input id="dNote" placeholder="විස්තරේ (අවශ්‍ය නම්)">
+      <input id="dDate" type="date">
+      <button class="orange" onclick="addDebt()">ණය Add කරන්න</button>
+      <div id="debtList"></div>
+    </div>
+  </div>
+
+  <footer>පූර්ණ අයිතිය © 𝔂𝓪𝓼𝓱𝓶𝓲𝓽𝓱𝓪 𝓓𝓱𝓪𝓷𝓪𝓷𝓳𝓪𝔂𝓪</footer>
+
+  <script>
+    const el = id => document.getElementById(id);
+    let userKey = "", data = { trans: [], debts: [], prevDebts: [] };
+    const today = new Date().toLocaleDateString('en-CA');
+    el("tDate").value = today;
+    el("dDate").value = today;
+
+    const money = n => "Rs. " + (Number.isFinite(Number(n)) ? Number(n).toLocaleString() : "0");
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"'" }[m]));
+    const safePhone = p => String(p ?? "").replace(/[^+\d]/g, "");
+
+    function toKeyPart(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/=+$/, "");
+    }
+
+    function login() {
+      const rawName = el("name").value.trim();
+      const pin = el("pin").value.trim();
+      if (!rawName || !pin) return alert("නමයි කෝඩ් එකයි දෙකම ගහන්න");
+      userKey = "ym_" + rawName.toLowerCase() + "_" + toKeyPart(pin);
+      try {
+        const parsed = JSON.parse(localStorage.getItem(userKey) || '{"trans":[],"debts":[],"prevDebts":[]}');
+        data = {
+          trans: Array.isArray(parsed.trans) ? parsed.trans : [],
+          debts: Array.isArray(parsed.debts) ? parsed.debts : [],
+          prevDebts: Array.isArray(parsed.prevDebts) ? parsed.prevDebts : []
+        };
+      } catch {
+        data = { trans: [], debts: [], prevDebts: [] };
+      }
+      el("login").classList.add("hidden");
+      el("app").classList.remove("hidden");
+      el("welcome").textContent = "ආයුබෝවන්, " + rawName + " 👋";
+      render();
+    }
+
+    function logout() {
+      userKey = "";
+      data = { trans: [], debts: [], prevDebts: [] };
+      el("pin").value = "";
+      el("app").classList.add("hidden");
+      el("login").classList.remove("hidden");
+    }
+
+    function save() {
+      if (!userKey) return;
+      localStorage.setItem(userKey, JSON.stringify(data));
+      render();
+    }
+
+    function addPrevDebt() {
+      const name = el("pName").value.trim();
+      const amount = Number(el("pAmount").value);
+      if (!name || !Number.isFinite(amount) || amount <= 0) return alert("නමයි වලංගු මුදලකුයි දාන්න");
+      data.prevDebts.unshift({
+        type: el("pType").value,
+        name,
+        phone: el("pPhone").value.trim(),
+        amount,
+        note: el("pNote").value.trim(),
+        done: false
+      });
+      el("pName").value = el("pPhone").value = el("pAmount").value = el("pNote").value = "";
+      save();
+    }
+
+    function addTrans() {
+      const title = el("tTitle").value.trim();
+      const amount = Number(el("tAmount").value);
+      if (!title || !Number.isFinite(amount) || amount <= 0) return alert("විස්තරෙයි වලංගු මුදලකුයි දාන්න");
+      data.trans.unshift({ type: el("tType").value, title, amount, date: el("tDate").value || today });
+      el("tTitle").value = el("tAmount").value = "";
+      save();
+    }
+
+    function addDebt() {
+      const name = el("dName").value.trim();
+      const amount = Number(el("dAmount").value);
+      if (!name || !Number.isFinite(amount) || amount <= 0) return alert("නමයි වලංගු මුදලකුයි දාන්න");
+      data.debts.unshift({
+        type: el("dType").value,
+        name,
+        phone: el("dPhone").value.trim(),
+        amount,
+        note: el("dNote").value.trim(),
+        date: el("dDate").value || today,
+        done: false
+      });
+      el("dName").value = el("dPhone").value = el("dAmount").value = el("dNote").value = "";
+      save();
+    }
+
+    function delTrans(i) { data.trans.splice(i, 1); save(); }
+    function delDebt(i) { data.debts.splice(i, 1); save(); }
+    function toggleDebt(i) { data.debts[i].done = !data.debts[i].done; save(); }
+    function delPrevDebt(i) { data.prevDebts.splice(i, 1); save(); }
+    function togglePrevDebt(i) { data.prevDebts[i].done = !data.prevDebts[i].done; save(); }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `money-manager-${today}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.trans) || !Array.isArray(parsed.debts)) throw new Error();
+          data = {
+            trans: parsed.trans,
+            debts: parsed.debts,
+            prevDebts: Array.isArray(parsed.prevDebts) ? parsed.prevDebts : []
+          };
+          save();
+          alert("Backup එක සාර්ථකව restore වුණා.");
+        } catch {
+          alert("වලංගු JSON backup file එකක් නෙවෙයි.");
+        }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    }
+
+    function render() {
+      let inc = 0, exp = 0, get = 0, pay = 0;
+
+      el("prevDebtList").innerHTML = data.prevDebts.map((p, i) => {
+        const amt = Number(p.amount) || 0;
+        if (!p.done) p.type === "get" ? get += amt : pay += amt;
+        const phoneClean = safePhone(p.phone);
+        return `
+          <div class="item ${p.done ? "done-item" : ""}">
+            <div>
+              <span class="badge">${p.type === "get" ? "🕰️ කලින් ලැබෙන්න තියෙන" : "🕰️ කලින් ගෙවන්න තියෙන"}</span>
+              ${p.done ? '<span class="done-badge">✅ ගෙවලා ඉවරයි</span>' : ''}<br>
+              <b>${esc(p.name)}</b><br>
+              <span class="${p.done ? "strike" : ""}">${money(amt)}</span><br>
+              ${p.note ? esc(p.note) + "<br>" : ""}
+              ${phoneClean ? `<a href="tel:${phoneClean}">📞 ${esc(p.phone)}</a>` : ""}
+            </div>
+            <div class="item-actions">
+              <button class="${p.done ? "gray" : "blue"}" onclick="togglePrevDebt(${i})">${p.done ? "↩️ ආයෙත්" : "✔️ ඉවරයි"}</button>
+              <button class="red" onclick="delPrevDebt(${i})">මකන්න</button>
+            </div>
+          </div>`;
+      }).join("") || "<p>කලින් තිබුණු ණය විස්තර නෑ</p>";
+
+      el("transList").innerHTML = data.trans.map((t, i) => {
+        const amt = Number(t.amount) || 0;
+        t.type === "income" ? inc += amt : exp += amt;
+        return `
+          <div class="item">
+            <div>${t.type === "income" ? "🟢" : "🔴"} <b>${esc(t.title)}</b><br>${esc(t.date)} | ${money(amt)}</div>
+            <div class="item-actions"><button class="red" onclick="delTrans(${i})">මකන්න</button></div>
+          </div>`;
+      }).join("") || "<p>තවම විස්තර නෑ</p>";
+
+      el("debtList").innerHTML = data.debts.map((d, i) => {
+        const amt = Number(d.amount) || 0;
+        if (!d.done) d.type === "get" ? get += amt : pay += amt;
+        const phoneClean = safePhone(d.phone);
+        return `
+          <div class="item ${d.done ? "done-item" : ""}">
+            <div>
+              ${d.type === "get" ? "💵 මට ලැබෙන්න" : "💸 මම ගෙවන්න"}
+              ${d.done ? '<span class="done-badge">✅ ගෙවලා ඉවරයි</span>' : ''}<br>
+              <b>${esc(d.name)}</b><br>
+              <span class="${d.done ? "strike" : ""}">${money(amt)}</span> | ${esc(d.date)}<br>
+              ${d.note ? esc(d.note) + "<br>" : ""}
+              ${phoneClean ? `<a href="tel:${phoneClean}">📞 ${esc(d.phone)}</a>` : ""}
+            </div>
+            <div class="item-actions">
+              <button class="${d.done ? "gray" : "blue"}" onclick="toggleDebt(${i})">${d.done ? "↩️ ආයෙත්" : "✔️ ඉවරයි"}</button>
+              <button class="red" onclick="delDebt(${i})">මකන්න</button>
+            </div>
+          </div>`;
+      }).join("") || "<p>තවම ණය විස්තර නෑ</p>";
+
+      el("incomeTotal").textContent = money(inc);
+      el("expenseTotal").textContent = money(exp);
+      el("balance").textContent = money(inc - exp);
+      el("getTotal").textContent = money(get);
+      el("payTotal").textContent = money(pay);
+    }
+  </script>
+</body>
+</html>
